@@ -1,6 +1,7 @@
 package vista;
 
 import java.awt.*;
+import java.awt.event.ItemEvent;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.List;
@@ -12,7 +13,7 @@ import javax.swing.event.DocumentListener;
 
 /**
  * Vista del punto de venta (solo interfaz, sin reglas de negocio).
- * Primera version: encabezado, buscador y una cuadricula de productos.
+ * Segunda version: barra de vehiculo y pestanas por tipo de producto.
  */
 public class VistaPOS extends JFrame implements IVistaVentas {
 
@@ -27,13 +28,19 @@ public class VistaPOS extends JFrame implements IVistaVentas {
 
     private EventosVista eventos;
     private JTextField txtBuscar;
-    private JPanel cuadricula;
+    private JTabbedPane pestanas;
+    private final JPanel[] cuadriculas = new JPanel[3];
+    private JComboBox<String> cmbMarca;
+    private JComboBox<String> cmbModelo;
+    private JSpinner spnAnio;
+    private JButton btnValidar;
+    private boolean cargandoModelos = false;
 
     public VistaPOS() {
         super("Refaccionaria y Taller Automotriz · Punto de Venta");
         construirInterfaz();
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1000, 700);
+        setSize(1100, 720);
         setLocationRelativeTo(null);
     }
 
@@ -43,13 +50,37 @@ public class VistaPOS extends JFrame implements IVistaVentas {
     }
 
     @Override
+    public void setMarcas(List<String> marcas) {
+        cmbMarca.setModel(new DefaultComboBoxModel<String>(marcas.toArray(new String[0])));
+    }
+
+    @Override
+    public void setModelos(List<String> modelos) {
+        cargandoModelos = true;
+        cmbModelo.setModel(new DefaultComboBoxModel<String>(modelos.toArray(new String[0])));
+        cargandoModelos = false;
+    }
+
+    @Override
+    public void setVehiculoEditable(boolean editable) {
+        cmbMarca.setEnabled(editable);
+        cmbModelo.setEnabled(editable);
+        spnAnio.setEnabled(editable);
+        btnValidar.setEnabled(editable);
+    }
+
+    @Override
     public void mostrarProductos(List<ProductoVista> productos) {
-        cuadricula.removeAll();
-        for (ProductoVista p : productos) {
-            cuadricula.add(crearTarjeta(p));
+        for (JPanel c : cuadriculas) {
+            c.removeAll();
         }
-        cuadricula.revalidate();
-        cuadricula.repaint();
+        for (ProductoVista p : productos) {
+            cuadriculas[p.getTipo().ordinal()].add(crearTarjeta(p));
+        }
+        for (JPanel c : cuadriculas) {
+            c.revalidate();
+            c.repaint();
+        }
     }
 
     @Override
@@ -87,22 +118,78 @@ public class VistaPOS extends JFrame implements IVistaVentas {
             @Override public void changedUpdate(DocumentEvent e) { avisarBusqueda(); }
         });
 
-        cuadricula = new JPanel(new GridLayout(0, 4, 14, 14));
-        cuadricula.setBackground(FONDO);
-        JPanel envoltura = new JPanel(new BorderLayout());
-        envoltura.setBackground(FONDO);
-        envoltura.add(cuadricula, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(envoltura);
-        scroll.setBorder(null);
+        JPanel superior = new JPanel(new BorderLayout(0, 10));
+        superior.setOpaque(false);
+        superior.add(crearBarraVehiculo(), BorderLayout.NORTH);
+        superior.add(txtBuscar, BorderLayout.CENTER);
 
-        JPanel centro = new JPanel(new BorderLayout(0, 10));
+        JPanel centro = new JPanel(new BorderLayout(0, 12));
         centro.setBackground(FONDO);
         centro.setBorder(new EmptyBorder(16, 22, 16, 22));
-        centro.add(txtBuscar, BorderLayout.NORTH);
-        centro.add(scroll, BorderLayout.CENTER);
+        centro.add(superior, BorderLayout.NORTH);
+        centro.add(crearPestanas(), BorderLayout.CENTER);
         raiz.add(centro, BorderLayout.CENTER);
 
         setContentPane(raiz);
+    }
+
+    /** Captura del vehiculo: marca, modelo y anio. */
+    private JPanel crearBarraVehiculo() {
+        JPanel barra = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 8));
+        barra.setBackground(new Color(0xEAF1FB));
+
+        cmbMarca = new JComboBox<String>();
+        cmbModelo = new JComboBox<String>();
+        spnAnio = new JSpinner(new SpinnerNumberModel(2018, 1980, 2026, 1));
+        spnAnio.setEditor(new JSpinner.NumberEditor(spnAnio, "0"));
+        cmbMarca.setPreferredSize(new Dimension(125, 32));
+        cmbModelo.setPreferredSize(new Dimension(110, 32));
+        spnAnio.setPreferredSize(new Dimension(80, 32));
+
+        cmbMarca.addItemListener(e -> {
+            if (e.getStateChange() == ItemEvent.SELECTED && eventos != null) {
+                eventos.onMarcaSeleccionada((String) cmbMarca.getSelectedItem());
+            }
+        });
+
+        btnValidar = new JButton("Validar compatibilidad");
+        btnValidar.setBackground(AZUL);
+        btnValidar.setForeground(Color.WHITE);
+        btnValidar.addActionListener(e -> {
+            if (eventos != null && !cargandoModelos) {
+                eventos.onValidarVehiculo((String) cmbMarca.getSelectedItem(),
+                        (String) cmbModelo.getSelectedItem(),
+                        ((Number) spnAnio.getValue()).intValue());
+            }
+        });
+
+        barra.add(new JLabel("Vehículo:"));
+        barra.add(new JLabel("Marca"));
+        barra.add(cmbMarca);
+        barra.add(new JLabel("Modelo"));
+        barra.add(cmbModelo);
+        barra.add(new JLabel("Año"));
+        barra.add(spnAnio);
+        barra.add(btnValidar);
+        return barra;
+    }
+
+    /** Una pestana por tipo de producto, cada una con su cuadricula. */
+    private JTabbedPane crearPestanas() {
+        pestanas = new JTabbedPane();
+        String[] titulos = {"Refacciones nuevas", "Piezas reconstruidas", "Fluidos y lubricantes"};
+        for (int i = 0; i < titulos.length; i++) {
+            cuadriculas[i] = new JPanel(new GridLayout(0, 4, 14, 14));
+            cuadriculas[i].setBackground(FONDO);
+            JPanel envoltura = new JPanel(new BorderLayout());
+            envoltura.setBackground(FONDO);
+            envoltura.setBorder(new EmptyBorder(14, 0, 4, 6));
+            envoltura.add(cuadriculas[i], BorderLayout.NORTH);
+            JScrollPane scroll = new JScrollPane(envoltura);
+            scroll.setBorder(null);
+            pestanas.addTab(titulos[i], scroll);
+        }
+        return pestanas;
     }
 
     private void avisarBusqueda() {
