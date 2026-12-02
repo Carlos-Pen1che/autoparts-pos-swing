@@ -1,9 +1,10 @@
 package vista;
 
 import java.awt.*;
-import java.awt.event.ItemEvent;
+import java.awt.event.*;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.text.ParseException;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.*;
@@ -13,33 +14,43 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.*;
 
 /**
- * Vista del punto de venta (solo interfaz, sin reglas de negocio).
- * Tercera version: se agrega el panel "Resumen de la venta".
+ * VISTA del punto de venta (solo interfaz gráfica, sin reglas de negocio).
+ *
+ * Componentes Swing: JFrame, JPanel, JComboBox, JSpinner, JTextField, JTabbedPane,
+ * JButton, JLabel (con Icon), JTable + JScrollPane y JOptionPane.
+ *
+ * No decide nada: cuando el usuario hace algo avisa al controlador mediante
+ * IVistaVentas.EventosVista, y se dibuja con lo que el controlador le manda.
  */
 public class VistaPOS extends JFrame implements IVistaVentas {
 
     private static final long serialVersionUID = 1L;
 
+    // Colores
     private static final Color AZUL_OSCURO = new Color(0x12284A);
     private static final Color AZUL = new Color(0x2F6FB0);
     private static final Color AZUL_CLARO = new Color(0xEAF1FB);
     private static final Color BORDE = new Color(0xC9D3E6);
+    private static final Color BORDE_CAMPO = new Color(0x9FB0CF);
     private static final Color FONDO = new Color(0xF7F9FD);
     private static final Color VERDE = new Color(0x2E7D32);
+    private static final Color VERDE_PRECIO = new Color(0x1B5E20);
     private static final Color ROJO = new Color(0xB71C1C);
+    private static final Color GRIS_DESHAB = new Color(0xB8C0CC);
 
     private static final DecimalFormat MONEDA =
             new DecimalFormat("$#,##0.00", DecimalFormatSymbols.getInstance(Locale.US));
 
     private EventosVista eventos;
-    private JTextField txtBuscar;
-    private JTabbedPane pestanas;
-    private final JPanel[] cuadriculas = new JPanel[3];
+
+    // Componentes
     private JComboBox<String> cmbMarca;
     private JComboBox<String> cmbModelo;
     private JSpinner spnAnio;
     private JButton btnValidar;
-    private boolean cargandoModelos = false;
+    private JTextField txtBuscar;
+    private JTabbedPane pestanas;
+    private final JPanel[] cuadriculas = new JPanel[3];
     private DefaultTableModel modeloTabla;
     private JTable tabla;
     private JLabel lblMeta;
@@ -48,14 +59,20 @@ public class VistaPOS extends JFrame implements IVistaVentas {
     private JLabel lblTotal;
     private JLabel lblAviso;
     private JPanel panelAviso;
+    private boolean cargandoModelos = false;
 
     public VistaPOS() {
         super("Refaccionaria y Taller Automotriz · Punto de Venta");
         construirInterfaz();
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1400, 820);
+        setMinimumSize(new Dimension(1200, 700));
         setLocationRelativeTo(null);
     }
+
+    /* ================================================================== */
+    /*  Implementación de IVistaVentas (lo que el controlador puede pedir) */
+    /* ================================================================== */
 
     @Override
     public void setEventos(EventosVista eventos) {
@@ -123,65 +140,129 @@ public class VistaPOS extends JFrame implements IVistaVentas {
     }
 
     @Override
+    public void mostrarComprobante(String texto) {
+        JTextArea area = new JTextArea(texto);
+        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        area.setEditable(false);
+        JScrollPane sp = new JScrollPane(area);
+        sp.setPreferredSize(new Dimension(450, 380));
+        JOptionPane.showMessageDialog(this, sp, "Comprobante de venta", JOptionPane.PLAIN_MESSAGE);
+    }
+
+    @Override
+    public Boolean pedirCascoEntregado(String nombrePieza, String cargoFormateado) {
+        int r = JOptionPane.showConfirmDialog(this,
+                nombrePieza + "\n\n¿El cliente entrega ahora su pieza usada averiada (casco)?\n\n"
+                        + "Sí: se anula el cargo por casco (" + cargoFormateado + ").\n"
+                        + "No: se cobra el cargo y se emite un vale de reembolso.",
+                "Cargo por casco", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (r == JOptionPane.CLOSED_OPTION) {
+            return null;
+        }
+        return r == JOptionPane.YES_OPTION;
+    }
+
+    @Override
+    public Double pedirCantidadFluido(String nombreFluido, boolean porLitro) {
+        JSpinner sp = new JSpinner(porLitro
+                ? new SpinnerNumberModel(1.0, 0.5, 200.0, 0.5)
+                : new SpinnerNumberModel(1.0, 1.0, 50.0, 1.0));
+        sp.setEditor(new JSpinner.NumberEditor(sp, porLitro ? "0.0" : "0"));
+        int r = JOptionPane.showConfirmDialog(this,
+                new Object[]{nombreFluido + "\nCantidad (" + (porLitro ? "litros" : "galones de 5 L") + "):", sp},
+                "Cantidad", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (r != JOptionPane.OK_OPTION) {
+            return null;
+        }
+        try {
+            sp.commitEdit();
+        } catch (ParseException ex) {
+            // se conserva el último valor válido
+        }
+        return ((Number) sp.getValue()).doubleValue();
+    }
+
+    @Override
+    public String pedirFolioVale() {
+        String folio = JOptionPane.showInputDialog(this, "Folio del vale (por ejemplo VR-0001):",
+                "Canjear vale de reembolso", JOptionPane.QUESTION_MESSAGE);
+        return folio == null || folio.trim().isEmpty() ? null : folio.trim();
+    }
+
+    @Override
+    public boolean confirmar(String titulo, String mensaje) {
+        return JOptionPane.showConfirmDialog(this, mensaje, titulo,
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
+    @Override
     public void mostrar() {
         setVisible(true);
     }
 
+    /* ================================================================== */
+    /*  Construcción de la interfaz                                        */
+    /* ================================================================== */
+
     private void construirInterfaz() {
         JPanel raiz = new JPanel(new BorderLayout());
         raiz.setBackground(FONDO);
+        raiz.add(crearEncabezado(), BorderLayout.NORTH);
 
-        JLabel titulo = new JLabel("Refaccionaria y Taller Automotriz · Punto de Venta");
-        titulo.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
-        titulo.setForeground(Color.WHITE);
-        JPanel enc = new JPanel(new BorderLayout());
-        enc.setBackground(AZUL_OSCURO);
-        enc.setBorder(new EmptyBorder(12, 22, 12, 22));
-        enc.add(titulo, BorderLayout.WEST);
-        raiz.add(enc, BorderLayout.NORTH);
-
-        txtBuscar = new JTextField();
-        txtBuscar.setPreferredSize(new Dimension(100, 38));
-        txtBuscar.setToolTipText("Buscar producto por código o nombre");
-        txtBuscar.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { avisarBusqueda(); }
-            @Override public void removeUpdate(DocumentEvent e) { avisarBusqueda(); }
-            @Override public void changedUpdate(DocumentEvent e) { avisarBusqueda(); }
-        });
-
-        JPanel superior = new JPanel(new BorderLayout(0, 10));
-        superior.setOpaque(false);
-        superior.add(crearBarraVehiculo(), BorderLayout.NORTH);
-        superior.add(txtBuscar, BorderLayout.CENTER);
-
-        JPanel centro = new JPanel(new BorderLayout(0, 12));
-        centro.setBackground(FONDO);
-        centro.setBorder(new EmptyBorder(16, 22, 16, 22));
-        centro.add(superior, BorderLayout.NORTH);
-        centro.add(crearPestanas(), BorderLayout.CENTER);
         JPanel contenido = new JPanel(new BorderLayout(22, 0));
         contenido.setBackground(FONDO);
-        contenido.add(centro, BorderLayout.CENTER);
-        JPanel derecho = crearPanelDerecho();
-        derecho.setBorder(new EmptyBorder(16, 0, 16, 22));
-        contenido.add(derecho, BorderLayout.EAST);
+        contenido.setBorder(new EmptyBorder(18, 22, 18, 22));
+        contenido.add(crearPanelIzquierdo(), BorderLayout.CENTER);
+        contenido.add(crearPanelDerecho(), BorderLayout.EAST);
         raiz.add(contenido, BorderLayout.CENTER);
 
         setContentPane(raiz);
     }
 
-    /** Captura del vehiculo: marca, modelo y anio. */
+    private JPanel crearEncabezado() {
+        JPanel enc = new JPanel(new BorderLayout());
+        enc.setBackground(AZUL_OSCURO);
+        enc.setBorder(new EmptyBorder(12, 22, 12, 22));
+
+        JPanel izq = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        izq.setOpaque(false);
+        izq.add(etiqueta("Refaccionaria y Taller Automotriz · Punto de Venta", 24, true, Color.WHITE));
+        enc.add(izq, BorderLayout.WEST);
+
+        enc.add(etiqueta("Usuario: Cajero", 16, false, Color.WHITE), BorderLayout.EAST);
+        return enc;
+    }
+
+    private JPanel crearPanelIzquierdo() {
+        JPanel izq = new JPanel(new BorderLayout(0, 12));
+        izq.setOpaque(false);
+
+        JPanel superior = new JPanel(new BorderLayout(0, 10));
+        superior.setOpaque(false);
+        superior.add(crearBarraVehiculo(), BorderLayout.NORTH);
+        superior.add(crearBuscador(), BorderLayout.CENTER);
+        izq.add(superior, BorderLayout.NORTH);
+
+        izq.add(crearPestanas(), BorderLayout.CENTER);
+        return izq;
+    }
+
+    /** Captura del vehículo (RF-01): JComboBox de marca y modelo + JSpinner de año. */
     private JPanel crearBarraVehiculo() {
         JPanel barra = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 8));
-        barra.setBackground(new Color(0xEAF1FB));
+        barra.setBackground(AZUL_CLARO);
+        barra.setBorder(new LineBorder(BORDE, 1, true));
 
         cmbMarca = new JComboBox<String>();
         cmbModelo = new JComboBox<String>();
         spnAnio = new JSpinner(new SpinnerNumberModel(2018, 1980, 2026, 1));
         spnAnio.setEditor(new JSpinner.NumberEditor(spnAnio, "0"));
-        cmbMarca.setPreferredSize(new Dimension(125, 32));
-        cmbModelo.setPreferredSize(new Dimension(110, 32));
-        spnAnio.setPreferredSize(new Dimension(80, 32));
+        for (JComponent c : new JComponent[]{cmbMarca, cmbModelo, spnAnio}) {
+            c.setFont(fuente(false, 15));
+        }
+        cmbMarca.setPreferredSize(new Dimension(125, 34));
+        cmbModelo.setPreferredSize(new Dimension(110, 34));
+        spnAnio.setPreferredSize(new Dimension(80, 34));
 
         cmbMarca.addItemListener(e -> {
             if (e.getStateChange() == ItemEvent.SELECTED && eventos != null) {
@@ -189,9 +270,8 @@ public class VistaPOS extends JFrame implements IVistaVentas {
             }
         });
 
-        btnValidar = new JButton("Validar compatibilidad");
-        btnValidar.setBackground(AZUL);
-        btnValidar.setForeground(Color.WHITE);
+        btnValidar = boton("Validar compatibilidad", AZUL, Color.WHITE);
+        btnValidar.setPreferredSize(new Dimension(190, 34));
         btnValidar.addActionListener(e -> {
             if (eventos != null && !cargandoModelos) {
                 eventos.onValidarVehiculo((String) cmbMarca.getSelectedItem(),
@@ -200,33 +280,49 @@ public class VistaPOS extends JFrame implements IVistaVentas {
             }
         });
 
-        barra.add(new JLabel("Vehículo:"));
-        barra.add(new JLabel("Marca"));
+        barra.add(etiqueta("Vehículo:", 15, true, AZUL_OSCURO));
+        barra.add(etiqueta("Marca", 15, false, AZUL_OSCURO));
         barra.add(cmbMarca);
-        barra.add(new JLabel("Modelo"));
+        barra.add(etiqueta("Modelo", 15, false, AZUL_OSCURO));
         barra.add(cmbModelo);
-        barra.add(new JLabel("Año"));
+        barra.add(etiqueta("Año", 15, false, AZUL_OSCURO));
         barra.add(spnAnio);
         barra.add(btnValidar);
         return barra;
     }
 
-    /** Una pestana por tipo de producto, cada una con su cuadricula. */
-    private JTabbedPane crearPestanas() {
-        pestanas = new JTabbedPane();
-        String[] titulos = {"Refacciones nuevas", "Piezas reconstruidas", "Fluidos y lubricantes"};
-        for (int i = 0; i < titulos.length; i++) {
-            cuadriculas[i] = new JPanel(new GridLayout(0, 4, 14, 14));
-            cuadriculas[i].setBackground(FONDO);
-            JPanel envoltura = new JPanel(new BorderLayout());
-            envoltura.setBackground(FONDO);
-            envoltura.setBorder(new EmptyBorder(14, 0, 4, 6));
-            envoltura.add(cuadriculas[i], BorderLayout.NORTH);
-            JScrollPane scroll = new JScrollPane(envoltura);
-            scroll.setBorder(null);
-            pestanas.addTab(titulos[i], scroll);
-        }
-        return pestanas;
+    /** Búsqueda por código o nombre (RF-11): JTextField con texto de ayuda. */
+    private JTextField crearBuscador() {
+        txtBuscar = new JTextField() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (getText().isEmpty()) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                            RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                    g2.setColor(new Color(0x64748B));
+                    g2.setFont(getFont());
+                    FontMetrics fm = g2.getFontMetrics();
+                    g2.drawString("Buscar producto por código o nombre…", getInsets().left,
+                            (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+                    g2.dispose();
+                }
+            }
+        };
+        txtBuscar.setFont(fuente(false, 15));
+        txtBuscar.setPreferredSize(new Dimension(100, 42));
+        txtBuscar.setBorder(new CompoundBorder(new LineBorder(BORDE_CAMPO, 1, true),
+                new EmptyBorder(0, 16, 0, 16)));
+        DocumentListener dl = new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { avisarBusqueda(); }
+            @Override public void removeUpdate(DocumentEvent e) { avisarBusqueda(); }
+            @Override public void changedUpdate(DocumentEvent e) { avisarBusqueda(); }
+        };
+        txtBuscar.getDocument().addDocumentListener(dl);
+        return txtBuscar;
     }
 
     private void avisarBusqueda() {
@@ -235,28 +331,78 @@ public class VistaPOS extends JFrame implements IVistaVentas {
         }
     }
 
+    /** JTabbedPane: una pestaña por tipo de producto, cada una con su cuadrícula de tarjetas. */
+    private JTabbedPane crearPestanas() {
+        pestanas = new JTabbedPane();
+        pestanas.setFont(fuente(true, 15));
+        String[] titulos = {"Refacciones nuevas", "Piezas reconstruidas", "Fluidos y lubricantes"};
+        for (int i = 0; i < titulos.length; i++) {
+            cuadriculas[i] = new JPanel(new GridLayout(0, 4, 14, 14));
+            cuadriculas[i].setBackground(FONDO);
+            JPanel envoltura = new JPanel(new BorderLayout());
+            envoltura.setBackground(FONDO);
+            envoltura.setBorder(new EmptyBorder(14, 0, 4, 6));
+            envoltura.add(cuadriculas[i], BorderLayout.NORTH);
+
+            JScrollPane scroll = new JScrollPane(envoltura,
+                    ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                    ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.setBorder(null);
+            scroll.getVerticalScrollBar().setUnitIncrement(18);
+            scroll.getViewport().setBackground(FONDO);
+            pestanas.addTab(titulos[i], scroll);
+        }
+        return pestanas;
+    }
+
+    /** Tarjeta de producto: JPanel con JLabel (ícono, nombre, precio, estado) y JButton. */
     private JPanel crearTarjeta(ProductoVista p) {
-        boolean habilitado = p.getEstado() == EstadoProducto.COMPATIBLE
-                || p.getEstado() == EstadoProducto.UNIVERSAL;
+        EstadoProducto est = p.getEstado();
+        boolean habilitado = est == EstadoProducto.COMPATIBLE || est == EstadoProducto.UNIVERSAL;
 
         JPanel t = new JPanel();
         t.setLayout(new BoxLayout(t, BoxLayout.Y_AXIS));
         t.setBackground(habilitado ? Color.WHITE : new Color(0xF3F4F6));
-        t.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0xD5DDEC)), new EmptyBorder(10, 8, 12, 8)));
-        t.setPreferredSize(new Dimension(200, 150));
+        t.setBorder(new CompoundBorder(new LineBorder(new Color(0xD5DDEC), 1, true),
+                new EmptyBorder(10, 8, 12, 8)));
+        t.setPreferredSize(new Dimension(200, 250));
 
+        JLabel icono = new JLabel(p.getIcono(), SwingConstants.CENTER);
         JLabel nombre = new JLabel("<html><div style='text-align:center;width:140px'>"
-                + p.getNombre() + "</div></html>", SwingConstants.CENTER);
+                + escapar(p.getNombre()) + "</div></html>", SwingConstants.CENTER);
+        nombre.setFont(fuente(true, 13));
         nombre.setForeground(AZUL_OSCURO);
-        JLabel precio = new JLabel(MONEDA.format(p.getPrecio()));
-        precio.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 17));
-        JLabel stock = new JLabel("Stock: " + p.getExistencia());
+        nombre.setPreferredSize(new Dimension(180, 42));
+        nombre.setMaximumSize(new Dimension(180, 42));
 
-        JButton agregar = new JButton("Agregar");
-        agregar.setBackground(AZUL);
-        agregar.setForeground(Color.WHITE);
+        JLabel precio = etiqueta(MONEDA.format(p.getPrecio()), 17, true,
+                habilitado ? VERDE_PRECIO : new Color(0x6B8E6F));
+
+        JLabel estado;
+        switch (est) {
+            case SIN_EXISTENCIA:
+                estado = pildora("Sin existencia", new Color(0xE5E7EB), new Color(0x475569));
+                break;
+            case UNIVERSAL:
+                estado = pildora("Uso universal", new Color(0xE3F4E6), VERDE_PRECIO);
+                break;
+            case COMPATIBLE:
+                estado = pildora("Compatible", new Color(0xE3F4E6), VERDE_PRECIO);
+                break;
+            default:
+                estado = pildora("No compatible", new Color(0xFDE7E5), ROJO);
+                break;
+        }
+
+        boolean sinStock = est == EstadoProducto.SIN_EXISTENCIA;
+        JLabel stock = pildora("Stock: " + p.getExistencia(),
+                sinStock ? new Color(0xE5E7EB) : p.isStockBajo() ? new Color(0xFDE7C4) : new Color(0xBCD7EE),
+                sinStock ? new Color(0x6B7280) : p.isStockBajo() ? new Color(0x8A4B00) : AZUL_OSCURO);
+
+        JButton agregar = boton("Agregar", habilitado ? AZUL : GRIS_DESHAB, Color.WHITE);
         agregar.setEnabled(habilitado);
+        agregar.setPreferredSize(new Dimension(130, 32));
+        agregar.setMaximumSize(new Dimension(130, 32));
         final String codigo = p.getCodigo();
         agregar.addActionListener(e -> {
             if (eventos != null) {
@@ -264,13 +410,17 @@ public class VistaPOS extends JFrame implements IVistaVentas {
             }
         });
 
-        for (JComponent c : new JComponent[]{nombre, precio, stock, agregar}) {
+        for (JComponent c : new JComponent[]{icono, nombre, precio, estado, stock, agregar}) {
             c.setAlignmentX(Component.CENTER_ALIGNMENT);
         }
-        t.add(nombre);
+        t.add(icono);
         t.add(Box.createVerticalStrut(6));
+        t.add(nombre);
+        t.add(Box.createVerticalStrut(2));
         t.add(precio);
         t.add(Box.createVerticalStrut(4));
+        t.add(estado);
+        t.add(Box.createVerticalStrut(6));
         t.add(stock);
         t.add(Box.createVerticalGlue());
         t.add(agregar);
@@ -359,18 +509,21 @@ public class VistaPOS extends JFrame implements IVistaVentas {
         JButton btnCancelar = boton("Cancelar nota", Color.WHITE, ROJO);
         btnCancelar.setBorderPainted(true);
         btnCancelar.setBorder(new LineBorder(ROJO, 2, true));
-        for (JButton b : new JButton[]{btnConfirmar, btnCancelar}) {
+        JButton btnVale = boton("Canjear vale", AZUL, Color.WHITE);
+        for (JButton b : new JButton[]{btnConfirmar, btnCancelar, btnVale}) {
             b.setFont(fuente(true, 13));
             b.setMargin(new Insets(2, 2, 2, 2));
         }
         btnConfirmar.addActionListener(e -> { if (eventos != null) eventos.onConfirmarVenta(); });
         btnCancelar.addActionListener(e -> { if (eventos != null) eventos.onCancelarNota(); });
-        JPanel botones = new JPanel(new GridLayout(1, 2, 10, 0));
+        btnVale.addActionListener(e -> { if (eventos != null) eventos.onCanjearVale(); });
+        JPanel botones = new JPanel(new GridLayout(1, 3, 10, 0));
         botones.setOpaque(false);
         botones.setPreferredSize(new Dimension(100, 46));
         botones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         botones.add(btnConfirmar);
         botones.add(btnCancelar);
+        botones.add(btnVale);
         sur.add(Box.createVerticalStrut(12));
         sur.add(botones);
         der.add(sur, BorderLayout.SOUTH);
@@ -389,7 +542,9 @@ public class VistaPOS extends JFrame implements IVistaVentas {
         return f;
     }
 
-    /* ---------------- utilidades ---------------- */
+    /* ================================================================== */
+    /*  Utilidades de presentación                                         */
+    /* ================================================================== */
 
     private static String escapar(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
@@ -406,6 +561,16 @@ public class VistaPOS extends JFrame implements IVistaVentas {
         return l;
     }
 
+    private static JLabel pildora(String texto, Color fondo, Color color) {
+        JLabel l = new JLabel(texto, SwingConstants.CENTER);
+        l.setFont(fuente(true, 12));
+        l.setOpaque(true);
+        l.setBackground(fondo);
+        l.setForeground(color);
+        l.setBorder(new EmptyBorder(2, 12, 2, 12));
+        return l;
+    }
+
     private static JButton boton(String texto, Color fondo, Color color) {
         JButton b = new JButton(texto);
         b.setFont(fuente(true, 14));
@@ -414,6 +579,7 @@ public class VistaPOS extends JFrame implements IVistaVentas {
         b.setFocusPainted(false);
         b.setBorderPainted(false);
         b.setOpaque(true);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return b;
     }
 
@@ -452,7 +618,9 @@ public class VistaPOS extends JFrame implements IVistaVentas {
         }
     }
 
+    /** Aplica el estilo Metal (respeta los colores de los botones). Llamar al inicio del main. */
     public static void aplicarEstilo() {
+        UIManager.put("swing.boldMetal", Boolean.FALSE);
         try {
             UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
         } catch (Exception ex) {
@@ -460,3 +628,4 @@ public class VistaPOS extends JFrame implements IVistaVentas {
         }
     }
 }
+
