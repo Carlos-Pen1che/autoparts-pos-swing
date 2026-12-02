@@ -2,7 +2,7 @@
 
 Punto de venta para una **refaccionaria y taller automotriz**, desarrollado en Java con Swing como **proyecto final en equipo** de la materia de Programación Orientada a Objetos.
 
-> Estado: en desarrollo. El repositorio se va construyendo por etapas (ver el historial de commits).
+> Estado: primera entrega. La vista está terminada y se puede probar con `DemoVista`; falta integrar el controlador real.
 
 ## De qué trata
 

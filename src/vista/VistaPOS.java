@@ -226,6 +226,7 @@ public class VistaPOS extends JFrame implements IVistaVentas {
 
         JPanel izq = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         izq.setOpaque(false);
+        izq.add(new LogoEngrane());
         izq.add(etiqueta("Refaccionaria y Taller Automotriz · Punto de Venta", 24, true, Color.WHITE));
         enc.add(izq, BorderLayout.WEST);
 
@@ -367,7 +368,7 @@ public class VistaPOS extends JFrame implements IVistaVentas {
                 new EmptyBorder(10, 8, 12, 8)));
         t.setPreferredSize(new Dimension(200, 250));
 
-        JLabel icono = new JLabel(p.getIcono(), SwingConstants.CENTER);
+        JLabel icono = new JLabel(new IconoProducto(p.getIcono(), habilitado));
         JLabel nombre = new JLabel("<html><div style='text-align:center;width:140px'>"
                 + escapar(p.getNombre()) + "</div></html>", SwingConstants.CENTER);
         nombre.setFont(fuente(true, 13));
@@ -629,3 +630,162 @@ public class VistaPOS extends JFrame implements IVistaVentas {
     }
 }
 
+/* ====================================================================== */
+/*  Íconos dibujados con Java2D (se pueden cambiar por ImageIcon)          */
+/* ====================================================================== */
+
+class IconoProducto implements Icon {
+    private final String tipo;
+    private final boolean habilitado;
+
+    IconoProducto(String tipo, boolean habilitado) {
+        this.tipo = tipo == null ? "" : tipo;
+        this.habilitado = habilitado;
+    }
+
+    @Override public int getIconWidth() { return 96; }
+    @Override public int getIconHeight() { return 70; }
+
+    @Override
+    public void paintIcon(Component c, Graphics g, int x, int y) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.translate(x, y);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        if (!habilitado) {
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
+        }
+        Color gris = new Color(0x6B7280);
+        Color grisClaro = new Color(0x9CA3AF);
+        Color oscuro = new Color(0x374151);
+        switch (tipo) {
+            case "DISCO":
+                g2.setColor(gris);
+                g2.fillOval(18, 4, 62, 62);
+                g2.setColor(grisClaro);
+                g2.fillOval(26, 12, 46, 46);
+                g2.setColor(oscuro);
+                g2.fillOval(41, 27, 16, 16);
+                int[][] huecos = {{47, 19}, {62, 30}, {56, 46}, {38, 46}, {32, 30}};
+                for (int[] h : huecos) {
+                    g2.fillOval(h[0], h[1], 6, 6);
+                }
+                break;
+            case "DISCO_BALATA":
+                g2.setColor(oscuro);
+                g2.fillRoundRect(14, 14, 68, 24, 12, 12);
+                g2.setColor(new Color(0xB45309));
+                g2.fillRoundRect(14, 38, 68, 14, 8, 8);
+                g2.setColor(grisClaro);
+                g2.fillOval(22, 22, 8, 8);
+                g2.fillOval(66, 22, 8, 8);
+                break;
+            case "FILTRO":
+                g2.setColor(gris);
+                g2.fillRect(38, 6, 20, 10);
+                g2.setColor(new Color(0xE67E22));
+                g2.fillRoundRect(32, 14, 32, 46, 8, 8);
+                g2.setColor(new Color(255, 255, 255, 120));
+                g2.fillRect(32, 28, 32, 2);
+                g2.fillRect(32, 38, 32, 2);
+                g2.setColor(oscuro);
+                g2.fillRoundRect(28, 58, 40, 8, 4, 4);
+                break;
+            case "BUJIA":
+                for (int dx : new int[]{22, 56}) {
+                    g2.setColor(new Color(0xF3F4F6));
+                    g2.fillRoundRect(dx, 4, 14, 28, 6, 6);
+                    g2.setColor(grisClaro);
+                    g2.drawRoundRect(dx, 4, 14, 28, 6, 6);
+                    g2.fillRect(dx - 3, 32, 20, 10);
+                    g2.setColor(gris);
+                    g2.fillRect(dx + 3, 42, 8, 12);
+                    g2.setColor(oscuro);
+                    g2.fillRect(dx + 6, 54, 2, 10);
+                }
+                break;
+            case "AMORTIGUADOR":
+                g2.setColor(grisClaro);
+                g2.fillRect(45, 2, 6, 18);
+                g2.setColor(oscuro);
+                g2.fillRoundRect(36, 18, 24, 48, 6, 6);
+                g2.setColor(new Color(0xDC2626));
+                g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                for (int yy = 26; yy <= 56; yy += 10) {
+                    g2.drawLine(30, yy, 66, yy + 5);
+                    g2.drawLine(66, yy + 5, 30, yy + 10);
+                }
+                break;
+            case "BANDA":
+                g2.setColor(new Color(0x1F2937));
+                g2.setStroke(new BasicStroke(8f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                        10f, new float[]{4f, 3f}, 0f));
+                g2.drawOval(10, 17, 76, 36);
+                g2.setStroke(new BasicStroke(2f));
+                g2.setColor(gris);
+                g2.drawOval(19, 24, 58, 22);
+                break;
+            case "ENGRANE":
+                g2.setColor(oscuro);
+                g2.setStroke(new BasicStroke(7f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                        10f, new float[]{5f, 3.5f}, 0f));
+                g2.drawOval(22, 9, 52, 52);
+                g2.setColor(new Color(0x94A3B8));
+                g2.fillOval(29, 16, 38, 38);
+                g2.setColor(oscuro);
+                g2.fillOval(42, 29, 12, 12);
+                break;
+            case "BATERIA":
+                g2.setColor(grisClaro);
+                g2.fillRect(24, 10, 12, 8);
+                g2.fillRect(60, 10, 12, 8);
+                g2.setColor(new Color(0x1F2937));
+                g2.fillRoundRect(12, 17, 72, 46, 6, 6);
+                g2.setColor(new Color(0xF59E0B));
+                g2.fillRect(12, 40, 72, 5);
+                g2.setColor(Color.WHITE);
+                g2.setStroke(new BasicStroke(2.5f));
+                g2.drawLine(26, 29, 34, 29);
+                g2.drawLine(30, 25, 30, 33);
+                g2.drawLine(62, 29, 70, 29);
+                break;
+            default: // BOTE_AMARILLO, BOTE_ROJO, BOTE_VERDE
+                Color color = tipo.endsWith("ROJO") ? new Color(0xDC2626)
+                        : tipo.endsWith("VERDE") ? new Color(0x16A34A) : new Color(0xF59E0B);
+                g2.setColor(gris);
+                g2.fillRect(40, 5, 16, 10);
+                g2.setColor(color);
+                g2.fillRoundRect(28, 14, 40, 52, 10, 10);
+                g2.setColor(Color.WHITE);
+                g2.fillRect(34, 32, 28, 18);
+                g2.setColor(oscuro);
+                g2.fillRect(38, 38, 20, 3);
+                break;
+        }
+        g2.dispose();
+    }
+}
+
+/** Logo circular de la barra de título (engrane dibujado). */
+class LogoEngrane extends JComponent {
+    private static final long serialVersionUID = 1L;
+
+    LogoEngrane() {
+        setPreferredSize(new Dimension(46, 46));
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setColor(Color.WHITE);
+        g2.fillOval(0, 0, 46, 46);
+        g2.setColor(new Color(0x12284A));
+        g2.setStroke(new BasicStroke(7f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                10f, new float[]{5.4f, 3.4f}, 0f));
+        g2.drawOval(12, 12, 22, 22);
+        g2.fillOval(13, 13, 20, 20);
+        g2.setColor(Color.WHITE);
+        g2.fillOval(19, 19, 8, 8);
+        g2.dispose();
+    }
+}
