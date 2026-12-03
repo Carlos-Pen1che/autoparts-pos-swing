@@ -9,6 +9,9 @@ package modelo;
  */
 public class LineaVenta {
 
+    // Cantidad mínima que se puede vender (medio litro de fluido; las piezas se venden de 1 en 1)
+    public static final double CANTIDAD_MINIMA = 0.5;
+
     private Producto producto;
     private double cantidad;
     private Boolean entregaCasco; // true = lo entregó, false = no, null = el producto no maneja casco
@@ -24,8 +27,10 @@ public class LineaVenta {
         if (producto == null) {
             throw new DatoInvalidoException("La línea necesita un producto");
         }
-        if (cantidad <= 0) {
-            throw new DatoInvalidoException("La cantidad debe ser mayor que cero");
+        // Lo mínimo que se vende es medio litro. Se escribe con "!(... >= ...)" para que
+        // también se rechace un número inválido (NaN), que no es mayor ni menor que nada.
+        if (!(cantidad >= CANTIDAD_MINIMA)) {
+            throw new DatoInvalidoException("La cantidad mínima de venta es " + CANTIDAD_MINIMA);
         }
         this.producto = producto;
         this.cantidad = cantidad;
