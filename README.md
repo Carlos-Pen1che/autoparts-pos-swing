@@ -118,9 +118,9 @@ Al confirmar una venta se crea la carpeta `datos/` con `catalogo.dat` (existenci
 | Ezequiel Aranda Loria | Productos, catálogo, excepciones, Observer y persistencia (`modelo` y `persistencia`) |
 | Carlos Elian Peniche Sel | Venta y vales (`LineaVenta`, `NotaVenta`, `ValeReembolso`) |
 | Saulo Isaí Sánchez Sánchez | Controlador y ensamble (`ControladorVentas`, `Main`) |
-| Paloma Guadalupe Nauat Och | _(completar)_ |
+| Paloma Guadalupe Nauat Och | Interfaz gráfica (`IVistaVentas`, `VistaPOS`, `DemoVista`) |
 
-La interfaz gráfica (`IVistaVentas`, `VistaPOS`, `DemoVista`) es el contrato que une las demás partes.
+`IVistaVentas` es el contrato que une la vista con el resto de las partes.
 
 ## Acuerdos del equipo
 
