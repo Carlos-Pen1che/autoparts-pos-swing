@@ -249,7 +249,7 @@ public class ControladorVentas implements IVistaVentas.EventosVista, ObservadorC
         // RF-14: aviso de existencias bajas después de descontar.
         if (!bajos.isEmpty()) {
             vista.mostrarMensaje("Existencias bajas",
-                    "Después de la venta " + folioCerrado + " estos productos quedaron en o bajo su mínimo:\n\n" + bajos,
+                    "Después de la venta " + folioCerrado + " estos productos quedaron por debajo de su mínimo:\n\n" + bajos,
                     IVistaVentas.TipoMensaje.ADVERTENCIA);
         }
 
