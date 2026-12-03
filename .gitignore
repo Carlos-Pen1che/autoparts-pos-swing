@@ -15,3 +15,6 @@ nbproject/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Archivos que genera el programa al ejecutarse
+datos/
