@@ -103,7 +103,14 @@ public class ControladorVentas implements IVistaVentas.EventosVista, ObservadorC
             return;
         }
 
-        vehiculo = new Vehiculo(marca, modelo, anio);
+        // Si el vehículo no es válido (marca vacía, año imposible...) el modelo lanza
+        // DatoInvalidoException; se muestra el mensaje y se conserva el vehículo anterior.
+        try {
+            vehiculo = new Vehiculo(marca, modelo, anio);
+        } catch (ReglaNegocioException ex) {
+            vista.mostrarMensaje("Vehículo", ex.getMessage(), IVistaVentas.TipoMensaje.ERROR);
+            return;
+        }
         nota.setVehiculo(vehiculo);
         refrescarTodo();
 
