@@ -133,7 +133,10 @@ public class NotaVenta {
         }
 
         if (piezasConGarantia > 0) {
-            aviso.append("Garantía: 12 meses en refacciones nuevas y 6 meses en piezas reconstruidas. ");
+            // Los meses salen de las constantes de cada clase, así si cambian aquí se actualiza solo
+            aviso.append("Garantía: ").append(RefaccionNueva.MESES_GARANTIA)
+                    .append(" meses en refacciones nuevas y ").append(PiezaReconstruida.MESES_GARANTIA)
+                    .append(" meses en piezas reconstruidas. ");
         }
         if (getCargoCasco() > 0) {
             aviso.append("Cargo por casco de ").append(MONEDA.format(getCargoCasco()))
